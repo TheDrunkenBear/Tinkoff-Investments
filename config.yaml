@@ -1,0 +1,16 @@
+database:
+  sqlite:
+    path: data/tinkoff_investments.sqlite3
+
+  postgresql:
+    host: localhost
+    port: 5432
+    dbname: tinkoff_investments
+    user: tinkoff_investments
+    password_env: T_INVEST_DB_PASSWORD
+    sslmode: prefer
+    connect_timeout: 10
+    create_database: true
+    maintenance_database: postgres
+    # Альтернатива реквизитам подключения:
+    # dsn_env: T_INVEST_DATABASE_URL

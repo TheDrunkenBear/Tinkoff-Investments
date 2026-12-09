@@ -12,5 +12,9 @@ authors = [{name = "Aleksandr Shilov"}]
 license = "MIT"
 license-files = ["LICENSE"]
 
+[project.optional-dependencies]
+storage = ["PyYAML>=6.0.1,<7"]
+postgres = ["psycopg[binary]>=3.2,<4"]
+
 [tool.setuptools.packages.find]
 where = ["src"]

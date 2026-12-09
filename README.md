@@ -98,9 +98,72 @@ snapshot_json = json.dumps(snapshot, default=str, ensure_ascii=False, indent=2)
 
 Клиент использует методы [GetAccounts](https://developer.tbank.ru/invest/api/users-service-get-accounts) и [GetPortfolio](https://developer.tbank.ru/invest/api/operations-service-get-portfolio) в рабочем контуре Т-Инвестиций. Расчёт дополнительных метрик, например долей позиций, запланирован на следующий этап.
 
+## Создание базы данных
+
+В [`config.yaml`](config.yaml) есть отдельные разделы `database.sqlite` и `database.postgresql`. Каждый способ запуска использует свой раздел.
+
+### SQLite
+
+Для SQLite достаточно указать `database.sqlite.path`. Относительный путь считается от каталога YAML-файла. Путь по умолчанию — `data/tinkoff_investments.sqlite3`.
+
+```bash
+python -m pip install -e '.[storage]'
+python -m tinkoff_investments.init_db sqlite --config config.yaml
+```
+
+### PostgreSQL
+
+Заполните параметры подключения в `database.postgresql`.
+
+| Параметр | Значение |
+| --- | --- |
+| `host`, `port` | Хост и порт сервера, например `localhost` и `5432` |
+| `dbname`, `user` | Имя целевой базы и роль подключения |
+| `password_env` | Имя переменной окружения с паролем. В примере используется `T_INVEST_DB_PASSWORD` |
+| `sslmode`, `sslrootcert` | Режим TLS и при необходимости путь к доверенному сертификату |
+| `connect_timeout` | Тайм-аут подключения в секундах |
+| `create_database` | При `true` скрипт создаёт отсутствующую базу. Для существующей базы можно установить `false` |
+| `maintenance_database` | Служебная база для создания целевой, по умолчанию `postgres` |
+
+Задайте пароль через окружение или хранилище секретов. Если в окружении уже есть строка подключения PostgreSQL с именем целевой базы, укажите её переменную в `dsn_env`. Строка подключения заменяет остальные реквизиты, включая `password_env`.
+
+```bash
+python -m pip install -e '.[storage,postgres]'
+python -m tinkoff_investments.init_db postgresql --config config.yaml
+```
+
+Для создания новой базы роль должна иметь доступ к служебной базе и право `CREATEDB`. Для создания таблиц нужны права на создание объектов в целевой схеме.
+
+### Вызов из Python
+
+Импортируйте нужную функцию из `tinkoff_investments.init_db`. Например, для SQLite:
+
+```python
+from pathlib import Path
+
+from tinkoff_investments.init_db import initialize_sqlite
+
+path = initialize_sqlite(Path("config.yaml"))
+```
+
+Для PostgreSQL функция `initialize_postgres(Path("config.yaml"))` возвращает имя базы.
+
+### Таблицы
+
+Оба движка создают одну и ту же структуру таблиц. Повторный запуск сохраняет существующие данные.
+
+| Таблица | Что хранит |
+| --- | --- |
+| `accounts` | Идентификатор, название и JSON счёта из `get_accounts()` |
+| `portfolio_snapshots` | Историю по счетам, время получения в UTC, общую стоимость и валюту, относительную доходность и полный JSON снимка |
+| `portfolio_positions` | Обычные и виртуальные позиции снимка, идентификаторы инструментов, количества и текущие цены |
+
+PostgreSQL хранит суммы, количества и доходность в `NUMERIC`, JSON в `JSONB`, а время получения в `TIMESTAMPTZ`. SQLite хранит эти значения в `TEXT`, чтобы десятичные строки можно было точно восстановить в `Decimal`. Для записи в SQLite включайте `PRAGMA foreign_keys = ON` на каждом соединении. Счёт, снимок и его позиции сохраняйте в одной транзакции. Скрипт подготавливает схему. Заполнение таблиц данными API выполняется отдельно.
+
 ## Структура проекта
 
 - `src/tinkoff_investments/` — исходный код импортируемого Python-пакета.
+- `config.yaml` — параметры SQLite и PostgreSQL.
 - `pyproject.toml` — метаданные пакета и настройки сборки.
 - `LICENSE` — текст лицензии.
 
