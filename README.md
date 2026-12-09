@@ -29,12 +29,68 @@ total_amount = total["amount"]
 total_currency = total["currency"]
 positions = portfolio["positions"]
 
-snapshot_json = json.dumps(snapshot, default=str)
+snapshot_json = json.dumps(snapshot, default=str, ensure_ascii=False, indent=2)
 ```
 
-Снимок содержит `account_id`, `fetched_at` (время получения ответа в UTC) и `portfolio`. Денежные поля, включая общую стоимость и цены позиций, содержат `amount` типа `Decimal` и валюту из ответа банка в `currency`. Количество, относительная доходность и другие поля типа `Quotation` возвращаются сразу как `Decimal`. Для пустого портфеля `positions` будет пустым списком.
+## Примеры JSON
 
-Для сохранения снимка в JSON передайте `default=str` в `json.dumps`. Суммы запишутся строками и сохранят точность.
+### `get_accounts()`
+
+`json.dumps(client.get_accounts(), ensure_ascii=False, indent=2)` сериализует список открытых счетов в JSON-массив. Сокращённый пример:
+
+```json
+[
+  {
+    "id": "123",
+    "name": "Брокерский счёт"
+  }
+]
+```
+
+### `get_portfolio(account_id)`
+
+`json.dumps(snapshot, default=str, ensure_ascii=False, indent=2)` преобразует снимок портфеля в JSON. Сокращённый пример:
+
+```json
+{
+  "account_id": "123",
+  "fetched_at": "2026-12-09T15:30:00+00:00",
+  "portfolio": {
+    "totalAmountPortfolio": {
+      "amount": "12500.500000000",
+      "currency": "rub"
+    },
+    "expectedYield": "3.250000000",
+    "positions": [
+      {
+        "ticker": "SBER",
+        "quantity": "10.000000000",
+        "currentPrice": {
+          "amount": "290.150000000",
+          "currency": "rub"
+        }
+      }
+    ]
+  }
+}
+```
+
+Для записи в файл передайте результат сериализации в `Path("portfolio.json").write_text(snapshot_json, encoding="utf-8")` из `pathlib`. Параметр `default=str` сохраняет значения `Decimal` в JSON строками с полной точностью.
+
+| Поле | Тип в Python | Значение |
+| --- | --- | --- |
+| `account_id` | `str` | Идентификатор запрошенного счёта |
+| `fetched_at` | `str` | Время получения ответа в UTC, в формате ISO 8601 |
+| `portfolio` | `dict` | Данные банка с исходными именами полей |
+| `portfolio.totalAmountPortfolio` | `dict` | Общая стоимость портфеля. `amount` — точный `Decimal`, `currency` — код валюты из ответа банка или `None`, если банк его не передал |
+| `portfolio.expectedYield` | `Decimal` | Относительная доходность всего портфеля в процентах, если банк её передал. `3.25` означает 3,25 % |
+| `portfolio.positions` | `list[dict]` | Список позиций. Если банк не передал позиции, библиотека возвращает `[]` |
+| `positions[].quantity` | `Decimal` | Количество единиц инструмента |
+| `positions[].currentPrice` | `dict` | Цена за единицу инструмента с полями `amount` и `currency` |
+
+Поля позиции, включая `ticker`, `quantity` и `currentPrice`, присутствуют, если их вернул банк. В ответе могут быть дополнительные поля, например суммы по классам активов или `virtualPositions`.
+
+## Настройки подключения
 
 Валюта оценки портфеля по умолчанию — `RUB`. Также можно указать `USD` или `EUR`. При сетевой ошибке или ошибке API клиент выбрасывает `InvestAPIError`. Для HTTP-ошибок код ответа доступен в `exc.status`, поэтому повторы можно настроить на уровне DAG.
 

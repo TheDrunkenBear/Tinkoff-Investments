@@ -113,7 +113,11 @@ class InvestClient:
     def get_portfolio(
         self, account_id: str, *, currency: PortfolioCurrency = "RUB"
     ) -> PortfolioSnapshot:
-        """Возвращает текущий портфель с суммами в Decimal и временем получения в UTC."""
+        """Возвращает снимок с account_id, fetched_at (ISO 8601, UTC) и portfolio.
+
+        Денежные поля portfolio содержат amount (Decimal) и currency.
+        Количества и относительная доходность возвращаются как Decimal.
+        """
         account_id = account_id.strip()
         if not account_id:
             raise ValueError("Требуется идентификатор счёта")
