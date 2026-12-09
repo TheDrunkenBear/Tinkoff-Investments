@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tinkoff-investments"
+version = "0.1.0"
+description = "Python library for collecting T-Bank investment portfolio data"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [{name = "Aleksandr Shilov"}]
+license = "MIT"
+license-files = ["LICENSE"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
